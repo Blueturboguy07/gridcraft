@@ -181,6 +181,8 @@ fn tree() -> Vec<(&'static str, Vec<Entry>)> {
         (
             "Help",
             vec![
+                ("Report a Bug", "help.reportBug", None),
+                ("-", "", None),
                 ("Check for Updates…", "app.checkForUpdates", None),
                 ("Agent Control (MCP)…", "dialog:agents", None),
                 ("Contributors…", "dialog:about:Contributors", None),
@@ -320,6 +322,17 @@ impl NativeMenu {
                 app.request_quit(ctx);
                 continue;
             }
+            // The page "Report a Bug" covers the app: only the rows for its text run.
+            if craft_publik::report::is_open() {
+                let root = egui::ViewportId::ROOT;
+                match id.as_str() {
+                    "edit.copy" => ctx.send_viewport_cmd_to(root, egui::ViewportCommand::RequestCopy),
+                    "edit.cut" => ctx.send_viewport_cmd_to(root, egui::ViewportCommand::RequestCut),
+                    "edit.paste" => ctx.send_viewport_cmd_to(root, egui::ViewportCommand::RequestPaste),
+                    _ => {}
+                }
+                continue;
+            }
             if let Some(window) = id.strip_prefix(WINDOW_ITEM).and_then(|w| w.parse::<u64>().ok()) {
                 app.run_or_alert("view.switchWindows", json!({"window": window}));
                 continue;
@@ -418,6 +431,17 @@ mod tests {
         let (_, help) = tree.iter().find(|(title, _)| *title == "Help").expect("Help menu");
         assert!(help.iter().any(|e| e.1 == "url:https://publikhq.com/gridcraft"));
         assert!(help.iter().all(|e| !e.1.contains("getartcraft") && !e.1.contains("discord")));
+    }
+
+    #[test]
+    fn help_menu_opens_report_a_bug() {
+        let tree = super::tree();
+        let (_, help) = tree.iter().find(|(title, _)| *title == "Help").expect("Help menu");
+        let item = help.iter().find(|e| e.0 == "Report a Bug").expect("Report a Bug in the Help menu");
+        let mut app = super::SheetApp::new(gridcraft_engine::Session::new(), Default::default());
+        assert!(app.run(item.1, serde_json::json!({})).is_ok());
+        assert!(craft_publik::report::is_open());
+        craft_publik::report::close();
     }
 
     #[test]
