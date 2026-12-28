@@ -51,17 +51,24 @@ impl eframe::App for App {
             }
             apple_events::poll(&self.4, &mut self.0, ctx);
         }
-        self.0.logic(ctx);
-        self.1.logic(&mut self.0, ctx);
-        if ctx.input(|input| input.viewport().close_requested()) && self.0.printing.busy() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-        }
+        // GridCraft reads its shortcuts here: the page "Report a Bug" keeps its keys to itself.
+        craft_publik::report::behind(ctx, || {
+            self.0.logic(ctx);
+            self.1.logic(&mut self.0, ctx);
+            if ctx.input(|input| input.viewport().close_requested()) && self.0.printing.busy() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            }
+        });
     }
     /// Forwards raw input to the shared app, then opens every non-empty dropped file path as a workbook.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.0.raw_input_hook(ctx, raw);
         // Files dropped on the window open as workbooks.
         for f in std::mem::take(&mut raw.dropped_files) {
+            // Not behind the page "Report a Bug".
+            if craft_publik::report::is_open() {
+                break;
+            }
             if let Some(p) = f.path().to_str().map(str::to_string).filter(|p| !p.is_empty()) {
                 self.0.open_path(&p);
             }

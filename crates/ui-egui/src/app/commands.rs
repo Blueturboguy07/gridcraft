@@ -141,6 +141,9 @@ impl SheetApp {
         if e.contains("is not available right now") {
             self.toast = Some((e, now_ms()));
         } else {
+            // For the lines "Also sent" of a bug report. Paths and file names are taken out there.
+            #[cfg(not(target_arch = "wasm32"))]
+            craft_publik::report::message(&clean_error(&e));
             self.message = Some(("GridCraft".into(), clean_error(&e)));
         }
     }
@@ -148,6 +151,12 @@ impl SheetApp {
     /// UI-only commands (dialogs, view toggles that aren't saved in the file).
     fn run_ui_command(&mut self, id: &str, p: &Json) -> Option<Result<Json, String>> {
         let r = match id {
+            // publik's page, drawn over the app.
+            #[cfg(not(target_arch = "wasm32"))]
+            "help.reportBug" => {
+                craft_publik::report::open();
+                Ok(Json::Null)
+            }
             "app.checkForUpdates" | "help.checkForUpdates" => {
                 self.check_for_updates();
                 Ok(Json::Null)
